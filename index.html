@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Author Profiling - Gender Detection</title>
+    <script type="module" src="https://unpkg.com/@splinetool/viewer@1.10.70/build/spline-viewer.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 3D Background */
+        .background-3d {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .background-3d spline-viewer {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Overlay for better text readability */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.1);
+            z-index: 0;
+        }
+
+        /* Main container */
+        .container {
+            position: relative;
+            z-index: 1;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 2rem;
+        }
+
+        /* Main content */
+        .main-content {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 2rem; /* reduced padding from 2.5rem to 2rem for less height */
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            max-width: 800px; /* increased width from 600px to 700px */
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            margin-bottom: -1rem; /* increased bottom margin from 2rem to 4rem to move more to bottom */
+        }
+
+        .input-section {
+            margin-bottom: 2rem;
+        }
+
+        .input-section h2 {
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+        }
+
+        .text-input {
+            width: 100%;
+            min-height: 120px;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.3);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 12px;
+            font-size: 1rem;
+            font-family: inherit;
+            resize: vertical;
+            transition: all 0.3s ease;
+            color: #333;
+            backdrop-filter: blur(5px);
+        }
+
+        .text-input:focus {
+            outline: none;
+            background: rgba(255, 255, 255, 0.4);
+            border-color: rgba(79, 70, 229, 0.6);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+        }
+
+        .text-input::placeholder {
+            color: rgba(51, 51, 51, 0.7);
+        }
+
+        .analyze-btn {
+            width: 100%;
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+            box-shadow: 0 4px 15px rgba(79, 70, 229, 0.3);
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4);
+        }
+
+        .analyze-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Results section */
+        .results-section {
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 2px solid rgba(224, 224, 224, 0.3);
+        }
+
+        .results-section h2 {
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
+            margin-bottom: 1.5rem;
+            font-size: 1.5rem;
+        }
+
+        .prediction-card {
+            background: rgba(248, 250, 252, 0.3);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            border-left: 4px solid #4f46e5;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .prediction-result {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .gender-prediction {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .confidence-score {
+            font-size: 1.2rem;
+            color: #ffffff;
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4f46e5, #7c3aed);
+            transition: width 0.8s ease;
+            border-radius: 4px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(5px);
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #ffffff;
+            margin-top: 0.25rem;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: #ffffff;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4f46e5;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .main-content {
+                padding: 1.5rem;
+            }
+
+            .stats {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        /* Hidden class */
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D Background -->
+    <div class="background-3d">
+        <spline-viewer url="https://prod.spline.design/RqO-jh7mll-trlRp/scene.splinecode">
+            <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAAvCAYAAAAVfW/7AAAQAElEQVR4AcSbiZabx42FL1Dslizvi+LEef8XzGapm6ya76KqyJ/drXjOyeQMzftfbAWgAFKW1HY+fng/3n34arwHX334ML75+uvx3dffjB++/nb89PV345evvx9/An/++ofxlw8/jN/AX7/6fhTefzf++u6b8dvjh/Hb6f34c3sYv2YbHyPGz9L4EXwHvgFfgUdwAgn0X0OO1Gmc9G486sN4r2/HB30/vomfxnft5/HD6eP48fFP4+d34P2v45evwIdfx8cPf+KuH8Ev4+cPP4+fPvw4fuCe33/17fj2/Yfx4fH9eP/wOB5Pp9FaG5k5FEBGG6Km9AA/Uv899T9Q/5vxVXxH7e/Hd/nD+LH9OH4+/TQ+Pv48fn33y/gz+Mv7j+O3rz4yT/DhI2flF3lMYNxENL+XYZEthQq8GW9Sef+fH/FG/fsO77X56bgdeul97flyxC12Si8iV2svrNp6+pCVgclwa4Nh34DF+vKXnUN1hkfpVz+x27cY4uS0W/5vY923ytBe1S5lPfYdp2rtFrWlzY7hajJK9uOL8KnptDTh/Nx9NTXgaXccPusBW7UM53WgVLXcuYLhsCM6/oL9o8uy/R19F/kSU+fVm/qvbP+5wVkNhnBN5i7RMVu6B3bits2T9wzmPbbVvOPMwY0nc/TF2yft8xnjINfgbds4HC0fOj1mV6dAr+fg2WvY6Ae+HOTpr0hNO7L9lQUZHgU3cwPlrm/qauNq/I+FndHsZJM9olEXnl0d5V59jvpwWTbGsvlcJ80Rtk3M3LjfeDvC996ZxFRHwZ4Cx6sP92WQpXRq1zek8+kfHirci3sN2wO/jIsu/ahbxkbc9KOTqNfZQWHpQoF9kWoA3QzdvenrupgpB3oe0A7ytgc5XiLLFkTrCtGVZLUuy8U7GFg9eGPQbQcDm9HhK3wfdPe9cbyT6hX1fP1wNtcfh+zorm+svNUPKWZ/9kvZGeyGB2zZbJxZxrmWcVHJpVvuqkVx9kLJC3w2U+gCqvGYBbr50DGqgkeCiFAWUplt4UtyU2RytikD2VCKDFeo9JCw+G3cLjtk+Tpw+r3JA+0tCPsNg4RDL1+u99JmfeYbGuQALML13MMNUsm5eXADhikw+EQM2MM1zjX8Xot4xv6M/twvKi65I28M4oAMviH0eAG1DLh+L0dRqilaKDxYkC2VrSlPwGxYfgNhWztV7JQ5gy04E+SZCMn5gTKkZDAxL+tPY6e/4uhzSDwtXWCj478UuANHO7Bu3hBLuUEvXl7XAdR2Pf/L3DzhfgC92X7F0pP6eMnLQrTgxcxvynEBU35iGUc8e1lc6JlEz6Q5gwtNdyNCAyiolgm1QjLAbE3ZXoAB5xp6Wj55AQuO3bYlx4GDnFE1mMJahj8Igz8m1KeQT+jwIgwNddjDNrwI4yhbn5A6d+rcRwWtF3Xu9GW+o0GloV61pcGRYTmRgcDskUPBrOgbE8p+H5argzxYVAeXhXMffDsmnrA9Gxw4g4tB4fkNoUiwcwqJYek6tKZsxhx2ayc1hn0FvmZgS6Pkk0q2DgKb9WLnRQ9YRtWjieTikNZSajD011lGDbu468KQ3LdtF2Zh7sXSZtT1dkJjqV9aikMW5iKIpx/Rm5dQx5Zum5ADH9MicA8fkX71h9hxZlDHebh5X+iCrXvjBkWUVMv57QgGl60p20kNNrK1q9wYaLPO0LPkVJ4WWuPcAv4oPeVfwoLYQqInkzAgX3QOZMifzs7wJ3eGPWS9C76DsAPuMbiDNuSEL0HQnd36QoXy4F0h7gkEUMG9GiH3blvWUYZJPyrYsPWjvG2bjz7LG0Ga8DfDIH2kIhtIJVxYg8..." alt="3D Background">
+        </spline-viewer>
+    </div>
+    
+    <!-- Overlay for better readability -->
+    <div class="overlay"></div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Input Section -->
+            <div class="input-section">
+                <h2>Enter Text for Analysis</h2>
+                <textarea 
+                    class="text-input" 
+                    id="textInput" 
+                    placeholder="Paste or type the text you want to analyze here..."
+                ></textarea>
+                <button class="analyze-btn" id="analyzeBtn" onclick="analyzeText()">
+                    Analyze Author Gender
+                </button>
+            </div>
+
+            <!-- Loading State -->
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Analyzing text with advanced NLP models...</p>
+            </div>
+
+            <!-- Results Section -->
+            <div class="results-section hidden" id="resultsSection">
+                <h2>Analysis Results</h2>
+                
+                <div class="prediction-card">
+                    <div class="prediction-result">
+                        <div>
+                            <div class="gender-prediction" id="genderResult">Female</div>
+                            <div class="confidence-score" id="confidenceScore">Confidence: 87.3%</div>
+                        </div>
+                    </div>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" id="confidenceFill" style="width: 87.3%"></div>
+                    </div>
+                </div>
+
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="wordCount">0</div>
+                        <div class="stat-label">Words Analyzed</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="sentenceCount">0</div>
+                        <div class="stat-label">Sentences</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="processingTime">0.0ms</div>
+                        <div class="stat-label">Processing Time</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simulate your NLP model prediction
+        async function analyzeText() {
+            const textInput = document.getElementById('textInput');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const loading = document.getElementById('loading');
+            const resultsSection = document.getElementById('resultsSection');
+            
+            const text = textInput.value.trim();
+            
+            if (!text) {
+                alert('Please enter some text to analyze.');
+                return;
+            }
+
+            // Show loading state
+            analyzeBtn.disabled = true;
+            loading.classList.add('active');
+            resultsSection.classList.add('hidden');
+
+            // Simulate processing time
+            const startTime = Date.now();
+            
+            try {
+                // Call the actual Flask API
+                const result = await callFlaskAPI(text);
+                
+                const endTime = Date.now();
+                const processingTime = ((endTime - startTime) / 1000).toFixed(1);
+                
+                // Update results with API response
+                updateResultsWithAPI(text, result, processingTime);
+                
+            } catch (error) {
+                console.error('Error analyzing text:', error);
+                alert('An error occurred during analysis. Please try again.');
+            } finally {
+                // Hide loading state
+                loading.classList.remove('active');
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        async function callFlaskAPI(text) {
+            try {
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                return result;
+            } catch (error) {
+                console.error('API call failed:', error);
+                throw error;
+            }
+        }
+
+        function updateResultsWithAPI(text, apiResult, processingTime) {
+            // Check if API call was successful
+            if (!apiResult.success) {
+                alert(`Error: ${apiResult.error}`);
+                return;
+            }
+            
+            // Update DOM elements with API results
+            document.getElementById('genderResult').textContent = apiResult.gender;
+            document.getElementById('confidenceScore').textContent = `Confidence: ${apiResult.confidence}%`;
+            document.getElementById('confidenceFill').style.width = `${apiResult.confidence}%`;
+            
+            // Use statistics from API response
+            document.getElementById('wordCount').textContent = apiResult.statistics.word_count;
+            document.getElementById('sentenceCount').textContent = apiResult.statistics.sentence_count;
+            document.getElementById('processingTime').textContent = `${apiResult.processing_time}ms`;
+            
+            // Show results
+            document.getElementById('resultsSection').classList.remove('hidden');
+        }
+
+
+        // Allow Enter key to trigger analysis (Ctrl+Enter for new line)
+        document.getElementById('textInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                analyzeText();
+            }
+        });
+
+        // Auto-resize textarea
+        document.getElementById('textInput').addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.max(200, this.scrollHeight) + 'px';
+        });
+    </script>
+</body>
+</html>
